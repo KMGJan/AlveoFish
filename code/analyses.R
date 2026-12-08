@@ -234,13 +234,17 @@ fish_data <-
     by = join_by(month)
   ) |>
   mutate(survey = paste(month_abb)) |>
-  # remove reads assigned to craniates and the ones that were not assigned at the division level or were Fungi
-  filter(Class != "Craniata", !is.na(Division), Subdivision != "Fungi") |>
+  # remove reads assigned to craniates and the ones that were not assigned at the division level, were Fungi or land plants
+  filter(
+    Class != "Craniata",
+    !is.na(Division),
+    Subdivision != "Fungi",
+    Class != 'Embryophyceae'
+  ) |>
   # filter out the samples with less than 10'000 reads
   group_by(library_ID) |>
   filter(sum(Abundance) > 10000) |>
   ungroup()
-
 ## Metazoans vs non-metazoans ----
 summary_metazoa <- fish_data |>
   mutate(diet = case_when(Subdivision == "Metazoa" ~ TRUE, .default = FALSE)) |>
@@ -251,6 +255,13 @@ message(
   summary_metazoa |> pull(library_ID) |> unique() |> length(),
   " samples passed the filtration"
 )
+
+fish_data |>
+  mutate(diet = case_when(Subdivision == "Metazoa" ~ TRUE, .default = FALSE)) |>
+  group_by(diet, organism, survey, library_ID) |>
+  summarise(Abundance = sum(Abundance), .groups = 'drop_last') |>
+  summarise(avg = mean(Abundance), sd = sd(Abundance), .groups = 'drop')
+
 
 metazoa_prop <-
   summary_metazoa |>
@@ -325,6 +336,23 @@ barplot_non_metazoan_rra <-
   facet_grid(. ~ survey) +
   scale_y_continuous(expand = c(0, 0)) +
   scale_x_discrete(expand = c(0, 0)) +
+  scale_fill_manual(
+    values = c(
+      'Alveolata' = '#D7263D',
+      'Ancyromonadida' = '#33658A',
+      'Breviatea' = '#F6AE2D',
+      'Chlorophyta' = '#86BBD8',
+      'Cryptophyta' = '#F26419',
+      'Discoba' = '#13070C',
+      'Kathablepharidacea' = '#6B4D57',
+      'Opisthokonta' = '#DDC8C4',
+      'Picozoa' = '#66C2A5',
+      'Rhizaria' = '#758E4F',
+      'Rhodophyta' = '#E78AC3',
+      'Stramenopiles' = '#EDD9A3',
+      'Telonemia' = '#666666'
+    )
+  ) +
   theme_bw() +
   theme(
     panel.grid = element_blank(),
@@ -343,7 +371,6 @@ summary_non_metazoan |>
   mutate(rra = round(rra, 3)) |>
   pivot_wider(names_from = Division, values_from = rra, values_fill = 0) |>
   write_csv(file = file.path("output", "table", "non_metazoan_division.csv"))
-
 
 ## Explore patterns with different summary
 nm_data <- nonmetazoan_data |>
@@ -657,4 +684,3 @@ ggsave(
   width = 5.5,
   height = 7
 )
-# This is a comment
